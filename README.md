@@ -84,3 +84,7 @@ player quando ela cresce ou encolhe (apps abertos/fechados).
   movidos para o PiP.
 
 Log do host: `~/.cache/gplayer-host.log`. Para remover o host: `bash ~/gplayer/host/uninstall.sh`.
+
+## Licença
+
+[MIT](LICENSE): pode usar, modificar e distribuir, inclusive comercialmente, mantendo o aviso de copyright.
