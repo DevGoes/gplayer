@@ -3,7 +3,7 @@
 Extensão do Chrome que abre qualquer vídeo num mini player (Document Picture-in-Picture,
 o mesmo recurso que o mini player do Spotify Web usa) e o posiciona **ao lado da dock do Ubuntu**.
 
-Página do projeto: https://devgoes.github.io/gplayer/
+Página do projeto: https://gplayer.lucasgoes.com/
 
 ![Requisitos](https://img.shields.io/badge/Ubuntu-GNOME%20no%20Xorg-5e2750) ![Navegador](https://img.shields.io/badge/Chrome-116%2B-ffb02e)
 
