@@ -1,0 +1,5 @@
+# chave privada que fixa o ID da extensão — nunca publicar
+.secrets/
+__pycache__/
+*.pyc
+dist/

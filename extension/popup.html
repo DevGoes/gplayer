@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>GPlayer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" width="22" height="22" alt="">
+    <h1>GPlayer</h1>
+    <span id="hostChip" class="chip" title="Status do posicionamento">…</span>
+  </header>
+
+  <button id="openBtn" class="primary">Abrir mini player</button>
+  <p class="hint">Atalho na página: <kbd>Alt</kbd>+<kbd>P</kbd> · ou o botão que aparece sobre o vídeo</p>
+
+  <section>
+    <h2>Posição</h2>
+    <div id="screen" class="screen" role="radiogroup" aria-label="Posição do mini player">
+      <div class="topbar"></div>
+      <div class="strip"></div>
+      <div id="dockPill" class="dock"></div>
+    </div>
+    <p id="presetLabel" class="preset-label"></p>
+  </section>
+
+  <section>
+    <h2>Estilo</h2>
+    <div class="seg" id="styleSeg" role="radiogroup" aria-label="Estilo">
+      <button data-style="auto" role="radio">Auto</button>
+      <button data-style="bar" role="radio">Barra</button>
+      <button data-style="window" role="radio">Janela</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Controles no player</h2>
+    <div class="seg" id="controlsSeg" role="radiogroup" aria-label="Controles no player">
+      <button data-controls="all" role="radio">Todos</button>
+      <button data-controls="play" role="radio">Só play</button>
+      <button data-controls="none" role="radio">Nenhum</button>
+      <button data-controls="video" role="radio">Só vídeo</button>
+    </div>
+    <p class="hint" id="controlsHint"></p>
+    <h2 class="sub">Título no player</h2>
+    <div class="seg two" id="titleSeg" role="radiogroup" aria-label="Título no player">
+      <button data-title="1" role="radio">Com título</button>
+      <button data-title="0" role="radio">Sem título (só vídeo e controles)</button>
+    </div>
+  </section>
+
+  <section class="sliders">
+    <label>Largura da barra <output data-for="barWidth"></output>
+      <input type="range" id="barWidth" min="240" max="700" step="10"></label>
+    <label>Altura da barra <output data-for="barHeight"></output>
+      <input type="range" id="barHeight" min="0" max="140" step="2"></label>
+    <label>Largura da janela <output data-for="windowWidth"></output>
+      <input type="range" id="windowWidth" min="300" max="960" step="10"></label>
+    <label>Distância da dock <output data-for="gap"></output>
+      <input type="range" id="gap" min="0" max="60" step="1"></label>
+    <label>Margem das bordas <output data-for="margin"></output>
+      <input type="range" id="margin" min="0" max="60" step="1"></label>
+    <label>Ajuste vertical <output data-for="offsetY"></output>
+      <input type="range" id="offsetY" min="-40" max="20" step="1"></label>
+  </section>
+
+  <section>
+    <label class="row">Monitor
+      <select id="monitor"><option value="auto">Automático (monitor da dock)</option></select>
+    </label>
+    <label class="row toggle"><input type="checkbox" id="hideTitlebar"> Esconder a barra do Chrome em cima do player</label>
+    <label class="row toggle"><input type="checkbox" id="follow"> Acompanhar a dock quando ela muda de tamanho</label>
+    <label class="row toggle"><input type="checkbox" id="hoverButton"> Botão “Mini player” sobre os vídeos</label>
+    <label class="row toggle"><input type="checkbox" id="autoPip"> Abrir sozinho ao trocar de aba <em>(experimental)</em></label>
+  </section>
+
+  <section id="hostHelp" class="help" hidden>
+    <h2>Ativar o posicionamento</h2>
+    <p>Sem o host, o mini player abre onde o Chrome quiser. Para encaixar ao lado da dock, rode uma vez no terminal:</p>
+    <div class="cmd"><code id="installCmd">bash ~/gplayer/host/install.sh</code><button id="copyBtn">Copiar</button></div>
+    <p class="muted">Depois feche e abra este popup.</p>
+  </section>
+  <p id="hostDetail" class="muted small"></p>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
