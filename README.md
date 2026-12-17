@@ -87,4 +87,6 @@ Log do host: `~/.cache/gplayer-host.log`. Para remover o host: `bash ~/gplayer/h
 
 ## Licença
 
-[MIT](LICENSE): pode usar, modificar e distribuir, inclusive comercialmente, mantendo o aviso de copyright.
+[PolyForm Noncommercial 1.0.0](LICENSE). O código é aberto para ler, usar, modificar e
+compartilhar, mas **só para fins não comerciais**: não é permitido vender o GPlayer, versões
+modificadas dele ou usá-lo em produto ou serviço pago. Para uso comercial, fale com o autor.
