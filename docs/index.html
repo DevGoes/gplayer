@@ -171,11 +171,7 @@
       <h1>Um mini player que fica ao lado da dock do Ubuntu.</h1>
           <p class="lead">O GPlayer é uma extensão para o Chrome que tira o vídeo da aba e o coloca numa janelinha sempre visível, encaixada na faixa da dock. Funciona no YouTube e em qualquer site com vídeo.</p>
           <div class="actions">
-            <a class="btn primary" href="https://github.com/devgoes/gplayer/releases/latest/download/gplayer.zip">
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>
-              Baixar o GPlayer (.zip)
-            </a>
-            <a class="btn ghost" href="#instalar">Ver como instalar</a>
+            <a class="btn primary" href="#instalar">Ver como instalar</a>
           </div>
           <p class="small">Para Ubuntu com GNOME, no Xorg ou no Wayland (Ubuntu 24.04 a 26.04). Chrome, Chromium ou Brave.</p>
 
@@ -203,8 +199,8 @@
       <p class="intro">Leva uns dois minutos. A extensão ainda não está na Chrome Web Store, então ela é carregada direto da pasta.</p>
       <ol class="steps">
         <li>
-          <h3>Baixe e extraia na sua pasta pessoal</h3>
-          <p>Baixe o <a href="https://github.com/devgoes/gplayer/releases/latest/download/gplayer.zip">gplayer.zip</a> e extraia na pasta pessoal, para que fique em <code>~/gplayer</code>. Se preferir o git:</p>
+          <h3>Clone o projeto na sua pasta pessoal</h3>
+          <p>No terminal, rode o comando abaixo. Ele cria a pasta <code>~/gplayer</code>:</p>
           <div class="cmd"><pre><code>git clone https://github.com/devgoes/gplayer.git ~/gplayer</code></pre><button type="button">Copiar</button></div>
         </li>
         <li>
@@ -217,17 +213,9 @@
           <p class="note">No Brave e no Chromium o caminho é o mesmo (<code>brave://extensions</code>). Fixe o ícone do GPlayer na barra para achar as opções depois.</p>
         </li>
         <li>
-          <h3>Ative o encaixe ao lado da dock</h3>
-          <p>O navegador não consegue mover janelas sozinho. Este comando registra um pequeno programa que faz isso por ele:</p>
-          <div class="cmd"><pre><code>bash ~/gplayer/host/install.sh</code></pre><button type="button">Copiar</button></div>
-          <p><b>No Wayland</b> (padrão do Ubuntu 25.10 em diante, que não tem mais a sessão Xorg), o comando também instala uma pequena extensão do GNOME, porque ali só o próprio GNOME pode mover janelas. Na primeira vez, <b>saia da sessão e entre de novo</b> para ela carregar.</p>
-          <p><b>No Xorg</b>, se ele avisar que faltam dependências, instale e rode de novo:</p>
-          <div class="cmd"><pre><code>sudo apt install xdotool x11-utils x11-xserver-utils python3-gi gir1.2-gtk-3.0</code></pre><button type="button">Copiar</button></div>
-          <p class="note">Depois, abra o ícone do GPlayer: o selo no topo deve mostrar <b>dock conectada</b>.</p>
-        </li>
-        <li>
           <h3>Abra o mini player</h3>
           <p>Numa aba com vídeo, aperte <kbd>Alt</kbd> + <kbd>P</kbd>, clique em <b>Mini player</b> sobre o vídeo ou use o botão no ícone da extensão. Para fechar, use o ✕ do player ou <kbd>Alt</kbd> + <kbd>P</kbd> de novo.</p>
+          <p class="note">Para o player encaixar ao lado da dock, abra o ícone do GPlayer: se o encaixe ainda não estiver ativo, ele mostra como ativar.</p>
         </li>
       </ol>
     </section>
@@ -249,14 +237,13 @@
       <div>
         <h2>Requisitos</h2>
         <ul class="req">
-          <li>Ubuntu com GNOME 45 ou mais novo (Ubuntu 24.04 a 26.04), na sessão <b>Xorg</b> ou <b>Wayland</b>. No Wayland o encaixe usa a extensão do GNOME que o instalador coloca.</li>
+          <li>Ubuntu com GNOME 45 ou mais novo (Ubuntu 24.04 a 26.04), na sessão <b>Xorg</b> ou <b>Wayland</b>.</li>
           <li>Chrome 116 ou mais novo, Chromium ou Brave.</li>
           <li>Dock na parte de baixo da tela e sem “estender até as bordas”. Com ela em outro lado, os modos da faixa usam o canto mais próximo; com ela ocupando a largura toda, não sobra espaço ao lado e é melhor usar os cantos da tela.</li>
           <li>Com o player ao lado da dock, o GPlayer diminui a área de clique da Ubuntu Dock para os botões funcionarem, e devolve ao fechar.</li>
         </ul>
         <h2 style="margin-top:32px">Atualizar e remover</h2>
-        <p>Para atualizar, baixe de novo (ou rode <code>git pull</code> na pasta), clique em ↻ no GPlayer em <code>chrome://extensions</code>, rode o <code>install.sh</code> de novo e recarregue as abas abertas (no Wayland, saia e entre na sessão para a extensão do GNOME atualizar). Para remover, tire a extensão e rode:</p>
-        <div class="cmd"><pre><code>bash ~/gplayer/host/uninstall.sh</code></pre><button type="button">Copiar</button></div>
+        <p>Para atualizar, rode <code>git pull</code> dentro da pasta <code>~/gplayer</code>, clique em ↻ no GPlayer em <code>chrome://extensions</code> e recarregue as abas abertas. Para remover, clique em <b>Remover</b> no GPlayer em <code>chrome://extensions</code>.</p>
       </div>
     </section>
   </main>
