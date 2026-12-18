@@ -5,12 +5,13 @@ e o posiciona **ao lado da dock do Ubuntu**.
 
 Página do projeto: https://gplayer.lucasgoes.com/
 
-![Requisitos](https://img.shields.io/badge/Ubuntu-GNOME%20no%20Xorg-5e2750) ![Navegador](https://img.shields.io/badge/Chrome-116%2B-ffb02e)
+![Requisitos](https://img.shields.io/badge/Ubuntu-GNOME%20Xorg%20%7C%20Wayland-5e2750) ![Navegador](https://img.shields.io/badge/Chrome-116%2B-ffb02e)
 
 ```
-extension/   a extensão (carregar no Chrome)
-host/        host nativo em Python que move a janela (X11)
-docs/        página do projeto (GitHub Pages)
+extension/        a extensão (carregar no Chrome)
+host/             host nativo em Python que move a janela
+gnome-extension/  extensão do GNOME Shell usada pelo host no Wayland
+docs/             página do projeto (GitHub Pages)
 ```
 
 ## Instalação
@@ -27,11 +28,14 @@ docs/        página do projeto (GitHub Pages)
    ```bash
    bash ~/gplayer/host/install.sh
    ```
-   Se faltar dependência:
-   ```bash
-   sudo apt install xdotool x11-utils x11-xserver-utils python3-gi gir1.2-gtk-3.0
-   ```
-4. Recarregue as abas que já estavam abertas.
+   - **Wayland** (padrão do Ubuntu; a partir do 25.10 não existe mais a sessão Xorg): o script
+     também instala e habilita a extensão do GNOME `gplayer@lucasgoes.com`. Na primeira vez,
+     **saia da sessão e entre de novo** para o GNOME carregá-la.
+   - **Xorg**: se faltar dependência,
+     ```bash
+     sudo apt install xdotool x11-utils x11-xserver-utils python3-gi gir1.2-gtk-3.0
+     ```
+4. Recarregue as abas que já estavam abertas. O selo no popup deve mostrar **dock conectada**.
 
 ## Uso
 
@@ -63,9 +67,16 @@ player quando ela cresce ou encolhe (apps abertos/fechados).
 
 ## Como funciona (e limites)
 
+- **Xorg**: o host move a janela direto (xdotool, xprop, X Shape).
+- **Wayland**: nenhum app pode mover janelas de outros, só o próprio GNOME. Por isso o host fala, via
+  D-Bus, com a extensão do GNOME Shell em `gnome-extension/` (objeto `/com/gplayer/Shell`). Ela acha a
+  janela do PiP, move, deixa sempre visível, recorta a barra do Chrome e lê o tamanho da dock direto do
+  GNOME. Sozinha a extensão não faz nada; só responde ao host. Para conferir se está ativa:
+  `gnome-extensions info gplayer@lucasgoes.com`.
 - O GNOME reserva a faixa da dock e não deixa janelas comuns entrarem nela. Nos modos
-  "na faixa da dock" o host marca a janela do PiP como `_NET_WM_WINDOW_TYPE_DOCK`, o que libera
-  a posição. Nesses modos a janela não pode ser arrastada com o mouse; escolha **Livre** para isso.
+  "na faixa da dock" o host marca a janela do PiP como `_NET_WM_WINDOW_TYPE_DOCK` (Xorg) ou a extensão
+  move como se fosse o usuário e trava a posição (Wayland), o que libera a posição. Nesses modos a
+  janela não pode ser arrastada com o mouse; escolha **Livre** para isso.
 - A Ubuntu Dock captura os cliques numa faixa centralizada bem maior que a parte visível
   (`height-fraction`, 90% da largura do monitor por padrão), o que deixava os botões do player
   sem resposta ao lado dela. Enquanto o mini player está na faixa da dock, o host reduz esse valor
@@ -74,11 +85,13 @@ player quando ela cresce ou encolhe (apps abertos/fechados).
   Efeito colateral: com o player aberto ali, a dock não cresce; se abrir muitos apps, os ícones
   encolhem um pouco. Para restaurar à mão:
   `gsettings set org.gnome.shell.extensions.dash-to-dock height-fraction 0.9`
-- A dock é medida pelos pixels da tela (fundo arredondado no centro da faixa); se a medição falhar,
-  o tamanho é estimado pelo número de favoritos.
+- No Xorg a dock é medida pelos pixels da tela (fundo arredondado no centro da faixa); se a medição
+  falhar, o tamanho é estimado pelo número de favoritos. No Wayland o tamanho vem da própria dock.
 - O Chrome desenha uma barra de título própria no PiP. Com "Esconder barra do Chrome" ligado,
-  o host recorta a janela (X Shape) e só o player aparece, alinhado com a dock.
-- Só funciona no **Xorg** (sessão atual). No Wayland nenhum app consegue posicionar janelas.
+  a janela é recortada (X Shape no Xorg, recorte do GNOME no Wayland) e só o player aparece, alinhado
+  com a dock. No Wayland o recorte tem cantos retos.
+- Com a dock em **largura total** ("estender até as bordas") não sobra espaço ao lado dela; use os
+  cantos da tela.
 - Feito para a dock **embaixo**; com ela em outro lado, os modos da faixa usam o canto mais próximo.
 - Vídeos dentro de iframes de outros sites (ex.: YouTube incorporado num blog) não podem ser
   movidos para o PiP.

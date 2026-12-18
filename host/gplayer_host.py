@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Host nativo do GPlayer: posiciona a janela de Picture-in-Picture do Chrome
-ao lado da dock do Ubuntu (GNOME/X11).
+ao lado da dock do Ubuntu (GNOME no Xorg ou no Wayland).
+
+No Wayland o trabalho de mover a janela é feito pela extensão do GNOME Shell
+em gnome-extension/ (ver ShellBackend).
 
 O GNOME não deixa uma janela comum ocupar a faixa reservada pela dock, então
 nos modos "na faixa da dock" a janela do PiP é marcada como
@@ -197,14 +200,14 @@ def dock_geometry(mon, cfg):
     if cfg['position'] != 'BOTTOM':
         return None
     bottom = mon['y'] + mon['h']
-    wa = workarea()
+    wa = B.workarea(mon)
     strip_h = 0
     if wa and cfg['fixed']:
         strip_h = bottom - (wa['y'] + wa['h'])
     if not (12 <= strip_h <= 200):
         strip_h = cfg['iconSize'] + 34
     strip_top = bottom - strip_h
-    dock = detect_dock(mon, strip_top, strip_h)
+    dock = B.detect_dock(mon, strip_top, strip_h)
     if not dock:
         favs = run('gsettings', 'get', 'org.gnome.shell', 'favorite-apps').count('.desktop')
         w = (favs + 2) * (cfg['iconSize'] + 17) + 30
@@ -384,6 +387,236 @@ def set_shape(wid, rect=None, radius=0):
     return True
 
 
+# ---------------------------------------------------------------- backends
+# X11: o host mexe direto na janela (xdotool, xprop, X Shape).
+# Wayland: só o GNOME Shell pode mover janelas de outros apps; a extensão
+# gnome-extension/gplayer@lucasgoes.com exporta /com/gplayer/Shell no D-Bus e
+# faz o trabalho. As coordenadas ali são lógicas (= px CSS do Chrome).
+SHELL_UUID = 'gplayer@lucasgoes.com'
+X11_TOOLS = ('xdotool', 'xprop', 'xwininfo', 'xrandr')
+
+
+class X11Backend:
+    name = 'x11'
+
+    def monitors(self):
+        return monitors()
+
+    def workarea(self, mon):
+        return workarea()
+
+    def detect_dock(self, mon, strip_top, strip_h):
+        return detect_dock(mon, strip_top, strip_h)
+
+    def win_info(self, wid):
+        return win_info(wid)
+
+    def find_pip(self, geom):
+        return find_pip(geom)
+
+    def scale(self, geom):
+        return geom.get('dpr', 1) or 1
+
+    def set_type(self, wid, dock):
+        set_type(wid, dock)
+
+    def resize(self, info, w, h):
+        run('xdotool', 'windowsize', info['id'], str(w), str(h))
+
+    def move(self, info, x, y):
+        run('xdotool', 'windowmove', info['id'], str(x), str(y))
+
+    def unpin(self, wid):
+        pass   # no X11 a janela tipo DOCK já não é empurrada pelo GNOME
+
+    def set_shape(self, wid, rect=None, radius=0):
+        return set_shape(wid, rect, radius)
+
+    def status(self):
+        return {'missing': [t for t in X11_TOOLS if not run('which', t).strip()]}
+
+
+class ShellBackend:
+    name = 'shell'
+
+    def __init__(self):
+        self.bus = None
+        self.error = None
+        self._env = (0, None)
+        self._names = (0, [])
+        try:
+            from gi.repository import Gio, GLib
+            self.Gio, self.GLib = Gio, GLib
+            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        except Exception as e:  # noqa: BLE001
+            self.error = f'D-Bus indisponível: {e}'
+            log(self.error)
+
+    def call(self, op, **kw):
+        if not self.bus:
+            return None
+        kw['op'] = op
+        try:
+            v = self.bus.call_sync('org.gnome.Shell', '/com/gplayer/Shell', 'com.gplayer.Shell', 'Call',
+                                   self.GLib.Variant('(s)', (json.dumps(kw),)), self.GLib.VariantType('(s)'),
+                                   self.Gio.DBusCallFlags.NONE, 2000, None)
+            res = json.loads(v.unpack()[0])
+        except Exception as e:  # noqa: BLE001
+            self.error = str(e)
+            return None
+        if not res.get('ok'):
+            log('shell', op, res.get('error'))
+        return res
+
+    def env(self):
+        at, env = self._env
+        if env is None or time.monotonic() - at > 0.3:
+            res = self.call('env')
+            env = res if res and res.get('ok') else None
+            self._env = (time.monotonic(), env)
+        return env
+
+    def connector_names(self):
+        """Nomes dos monitores (HDMI-1, eDP-1...) pelo DisplayConfig do Mutter."""
+        at, names = self._names
+        if names and time.monotonic() - at < 10:
+            return names
+        names = []
+        try:
+            v = self.bus.call_sync('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+                                   'org.gnome.Mutter.DisplayConfig', 'GetCurrentState', None, None,
+                                   self.Gio.DBusCallFlags.NONE, 2000, None).unpack()
+            for lm in v[2]:
+                names.append({'x': lm[0], 'y': lm[1], 'names': [s[0] for s in lm[5]]})
+        except Exception as e:  # noqa: BLE001
+            log('DisplayConfig falhou', e)
+        self._names = (time.monotonic(), names)
+        return names
+
+    def monitors(self):
+        env = self.env()
+        if not env:
+            return []
+        names = self.connector_names()
+        mons = []
+        for m in env['monitors']:
+            n = next((c['names'][0] for c in names if c['x'] == m['x'] and c['y'] == m['y'] and c['names']), None)
+            mons.append({'name': n or f"Monitor {m['index'] + 1}", 'primary': m['primary'], 'index': m['index'],
+                         'w': m['w'], 'h': m['h'], 'x': m['x'], 'y': m['y']})
+        return mons
+
+    def workarea(self, mon):
+        env = self.env()
+        for m in (env or {}).get('monitors', []):
+            if mon and m['index'] == mon.get('index'):
+                return dict(zip('xywh', m['workarea']))
+        return None
+
+    def detect_dock(self, mon, strip_top, strip_h):
+        env = self.env()
+        for d in (env or {}).get('docks', []):
+            cx, cy = d['x'] + d['w'] / 2, d['y'] + d['h'] / 2
+            if not d['visible'] or d['w'] < 40 or d['h'] < 8:
+                continue
+            if mon['x'] <= cx < mon['x'] + mon['w'] and mon['y'] <= cy < mon['y'] + mon['h']:
+                return {'x': d['x'], 'w': d['w'], 'y': d['y'], 'h': d['h'], 'detected': True}
+        return None
+
+    @staticmethod
+    def _conv(w):
+        bx, by, bw, bh = w['buffer']
+        fx, fy, fw, fh = w['frame']
+        # sombra/margem do buffer em volta da moldura: esq, dir, topo, base
+        ext = (max(0, fx - bx), max(0, bx + bw - fx - fw), max(0, fy - by), max(0, by + bh - fy - fh))
+        return {'id': w['id'], 'x': bx, 'y': by, 'w': bw, 'h': bh, 'ext': ext, 'name': w['title'],
+                'cls': w['cls'], 'above': w['above'], 'dock': False, 'frame': w['frame']}
+
+    def win_info(self, wid):
+        res = self.call('win', id=wid)
+        return self._conv(res['win']) if res and res.get('win') else None
+
+    def find_pip(self, geom):
+        res = self.call('windows')
+        if not res:
+            return None
+        # No Wayland o Chrome não sabe a posição das janelas (screenX/Y = 0) e o PiP
+        # leva o título da aba que o abriu; outerWidth/Height batem com o buffer.
+        cands = []
+        for w in res['windows']:
+            info = self._conv(w)
+            cls = info['cls'].lower()
+            if cls and not any(k in cls for k in ('chrom', 'brave')):
+                continue
+            titled = 'GPlayer' in info['name'] or (geom.get('title') and info['name'] == geom['title'])
+            score = abs(info['w'] - geom['ow']) + abs(info['h'] - geom['oh']) - (1000 if titled else 0)
+            cands.append((score, info))
+        cands.sort(key=lambda c: c[0])
+        log('candidatos', [(s, i['id'], i['name'][:40], i['frame']) for s, i in cands], 'geom', geom)
+        if cands and cands[0][0] <= -900:          # título certo e tamanho parecido
+            return cands[0][1]
+        exact = [i for s, i in cands if s <= 4]    # sem título: só se o tamanho bate e é único
+        return exact[0] if len(exact) == 1 else None
+
+    def scale(self, geom):
+        return 1   # Wayland: o Shell trabalha em px lógicos, iguais aos px CSS do Chrome
+
+    def set_type(self, wid, dock):
+        # O PiP do Chrome no Wayland não fica "sempre visível" sozinho.
+        self.call('set', id=wid, above=True, stick=bool(dock))
+
+    def resize(self, info, w, h):
+        # No Wayland o tamanho só muda quando o Chrome responde; espera por isso
+        # para o recorte e a posição serem calculados com o tamanho novo.
+        el, er, et, eb = info['ext']
+        fx, fy, ow, oh = info['frame']
+        want = (w - el - er, h - et - eb)
+        self.call('set', id=info['id'], frame=[fx, fy, *want])
+        deadline = time.monotonic() + 0.8
+        while time.monotonic() < deadline:
+            time.sleep(0.04)
+            cur = self.win_info(info['id'])
+            if not cur:
+                return
+            size = tuple(cur['frame'][2:])
+            if size == want or (size != (ow, oh) and time.monotonic() > deadline - 0.6):
+                return   # pronto (ou o Chrome impôs outro tamanho, p.ex. o mínimo)
+
+    def move(self, info, x, y):
+        el, er, et, eb = info['ext']
+        fw, fh = info['frame'][2:]
+        self.call('set', id=info['id'], frame=[x + el, y + et, fw, fh], pin=True)
+
+    def unpin(self, wid):
+        self.call('set', id=wid, pin=False)
+
+    def set_shape(self, wid, rect=None, radius=0):
+        res = self.call('set', id=wid, clip=list(rect) if rect else None)
+        return bool(res and res.get('ok'))
+
+    def status(self):
+        res = self.call('ping')
+        if res and res.get('ok'):
+            return {'missing': [], 'shell': res.get('shell'), 'shellApi': res.get('api')}
+        data = os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')
+        base = os.path.join(data, 'gnome-shell/extensions', SHELL_UUID)
+        installed = os.path.isdir(base) or os.path.isdir('/usr/share/gnome-shell/extensions/' + SHELL_UUID)
+        return {'missing': ['extensão do GNOME'], 'shellExt': 'inactive' if installed else 'absent',
+                'shellError': self.error}
+
+
+def pick_backend():
+    forced = os.environ.get('GPLAYER_BACKEND')
+    if forced in ('x11', 'shell'):
+        return X11Backend() if forced == 'x11' else ShellBackend()
+    session = os.environ.get('XDG_SESSION_TYPE', '')
+    if session == 'wayland' or (not session and os.environ.get('WAYLAND_DISPLAY')):
+        return ShellBackend()
+    return X11Backend()
+
+
+B = None   # backend escolhido em main()
+
+
 # ---------------------------------------------------------------- posicionamento
 class Tracker:
     def __init__(self):
@@ -398,7 +631,7 @@ class Tracker:
     def attach(self, geom, settings):
         info = None
         for _ in range(12):  # a janela pode ainda não estar mapeada
-            info = find_pip(geom)
+            info = B.find_pip(geom)
             if info:
                 break
             time.sleep(0.15)
@@ -406,7 +639,7 @@ class Tracker:
             log('attach falhou: janela não encontrada', geom)
             return {'ok': False, 'error': 'janela do mini player não encontrada'}
         self.win = info['id']
-        self.dpr = geom.get('dpr', 1) or 1
+        self.dpr = B.scale(geom)
         self.ar = geom.get('ar') or 16 / 9
         self.frame = (max(0, info['w'] - round(geom['iw'] * self.dpr)),
                       max(0, info['h'] - round(geom['ih'] * self.dpr)))
@@ -420,14 +653,14 @@ class Tracker:
         s = self.settings
         if not self.win:
             return {'ok': False, 'error': 'nenhum mini player aberto'}
-        info = win_info(self.win)
+        info = B.win_info(self.win)
         if not info:
             self.win = None
             restore_dock_input()
             return {'ok': False, 'error': 'a janela foi fechada'}
 
         preset = s.get('preset', 'dock-left')
-        mons = monitors()
+        mons = B.monitors()
         cfg = dock_config()
         mon = pick_monitor(mons, cfg, s.get('monitor'))
         if not mon:
@@ -459,7 +692,7 @@ class Tracker:
             ch = round(cw / self.ar)
 
         mx0, my0, mx1, my1 = mon['x'], mon['y'], mon['x'] + mon['w'], mon['y'] + mon['h']
-        wa = workarea() or {'x': mx0, 'y': my0, 'w': mon['w'], 'h': mon['h']}
+        wa = B.workarea(mon) or {'x': mx0, 'y': my0, 'w': mon['w'], 'h': mon['h']}
         ax0, ay0 = max(mx0, wa['x']), max(my0, wa['y'])
         ax1, ay1 = min(mx1, wa['x'] + wa['w']), min(my1, wa['y'] + wa['h'])
         strip = preset in STRIP_PRESETS and dg is not None
@@ -477,11 +710,11 @@ class Tracker:
         elif strip and preset == 'dock-right':
             cw = min(cw, max(mx1 - margin - (dock['x'] + dock['w'] + gap), 100))
 
-        set_type(self.win, strip or hide_bar)
+        B.set_type(self.win, strip or hide_bar)
         if abs(info['w'] - (cw + fw)) > 2 or abs(info['h'] - (ch + fh)) > 2:
-            run('xdotool', 'windowsize', self.win, str(cw + fw), str(ch + fh))
+            B.resize(info, cw + fw, ch + fh)
             time.sleep(0.12)
-            info = win_info(self.win) or info
+            info = B.win_info(self.win) or info
         W, H = info['w'], info['h']          # tamanho real (o Chrome impõe mínimos)
         cw, ch = W - fw, H - fh
 
@@ -505,9 +738,9 @@ class Tracker:
             cy = ay0 + margin + vis_top if top else ay1 - margin - ch + off_y
 
         if hide_bar:
-            set_shape(self.win, (ox, oy, cw, ch), round(10 * d))
+            B.set_shape(self.win, (ox, oy, cw, ch), round(10 * d))
         else:
-            set_shape(self.win, None)
+            B.set_shape(self.win, None)
         self.shape = (ox, oy, cw, ch) if hide_bar else None
         self.size = (W, H)
 
@@ -515,12 +748,15 @@ class Tracker:
             cx = max(mx0, min(cx, mx1 - cw))
             cy = max(my0, min(cy, my1 - ch))
             x, y = cx - ox, cy - oy
-            if abs(info['x'] - x) > 1 or abs(info['y'] - y) > 1:
-                run('xdotool', 'windowmove', self.win, str(x), str(y))
+            # no Wayland, mover de novo também renova a "trava" da posição (ver ShellBackend)
+            if B.name == 'shell' or abs(info['x'] - x) > 1 or abs(info['y'] - y) > 1:
+                B.move(info, x, y)
                 time.sleep(0.1)
+        else:
+            B.unpin(self.win)
         if hide_bar:   # o Chrome refaz a forma da janela depois de redimensionar
             time.sleep(0.25)
-            set_shape(self.win, self.shape, round(10 * d))
+            B.set_shape(self.win, self.shape, round(10 * d))
         # Libera os cliques do player na faixa da dock (ver free_dock_input).
         if strip and cx is not None and cfg['position'] == 'BOTTOM':
             center = mx0 + mon['w'] / 2
@@ -531,7 +767,7 @@ class Tracker:
         else:
             restore_dock_input()
 
-        final = win_info(self.win) or info
+        final = B.win_info(self.win) or info
         self.last_target = (preset, style)
         res = {'ok': True, 'win': self.win, 'preset': preset, 'style': style, 'hideTitlebar': hide_bar,
                'rect': {k: final[k] for k in 'xywh'}, 'content': [final['x'] + ox, final['y'] + oy, cw, ch],
@@ -544,7 +780,7 @@ class Tracker:
         """Reposiciona se a dock mudou de tamanho (apps abertos/fechados)."""
         if not self.win:
             return
-        info = win_info(self.win)
+        info = B.win_info(self.win)
         if not info:
             # A janela sumiu sem "untrack" (aba recarregada/fechada, navegação...):
             # avisa a extensão para liberar a conexão e esquecer o mini player.
@@ -557,14 +793,14 @@ class Tracker:
             self.place(quiet=True)          # o Chrome mexeu no tamanho: refaz tudo
             return
         if getattr(self, 'shape', None):
-            set_shape(self.win, self.shape, round(10 * self.dpr))
+            B.set_shape(self.win, self.shape, round(10 * self.dpr))
         if not self.settings.get('follow', True) or self.settings.get('preset') not in STRIP_PRESETS:
             return
         now = time.monotonic()
         if now - getattr(self, 'env_at', -99) > 10:
             self.env_at = now
             self.cfg = dock_config()
-            self.mon = pick_monitor(monitors(), self.cfg, self.settings.get('monitor'))
+            self.mon = pick_monitor(B.monitors(), self.cfg, self.settings.get('monitor'))
         cfg, mon = self.cfg, self.mon
         dg = mon and dock_geometry(mon, cfg)
         if not dg or not dg['dock'].get('detected'):
@@ -580,16 +816,17 @@ class Tracker:
 
 def info_cmd():
     cfg = dock_config()
-    mons = monitors()
+    mons = B.monitors()
     mon = pick_monitor(mons, cfg, 'auto')
     dg = dock_geometry(mon, cfg) if mon else None
-    missing = [t for t in ('xdotool', 'xprop', 'xwininfo', 'xrandr') if not run('which', t).strip()]
-    return {'ok': True, 'session': os.environ.get('XDG_SESSION_TYPE', ''), 'dockConfig': cfg,
-            'monitors': mons, 'dockMonitor': mon and mon['name'], 'dock': dg, 'missing': missing,
-            'version': 1}
+    return {'ok': True, 'session': os.environ.get('XDG_SESSION_TYPE', ''), 'backend': B.name, 'dockConfig': cfg,
+            'monitors': mons, 'dockMonitor': mon and mon['name'], 'dock': dg, **B.status(), 'version': 2}
 
 
 def main():
+    global B
+    B = pick_backend()
+    log('backend', B.name, 'sessão', os.environ.get('XDG_SESSION_TYPE', '?'))
     restore_dock_input()   # se uma execução anterior caiu com a dock reduzida
     # o Chrome pode encerrar o host com SIGTERM: sai pelo finally e restaura a dock
     def bye(sig, _frame):

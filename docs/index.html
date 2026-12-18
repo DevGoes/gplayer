@@ -177,7 +177,7 @@
             </a>
             <a class="btn ghost" href="#instalar">Ver como instalar</a>
           </div>
-          <p class="small">Para Ubuntu com GNOME no Xorg. Chrome, Chromium ou Brave.</p>
+          <p class="small">Para Ubuntu com GNOME, no Xorg ou no Wayland (Ubuntu 24.04 a 26.04). Chrome, Chromium ou Brave.</p>
 
         </div>
         <div class="strip" role="img" aria-label="Faixa da dock do Ubuntu com o mini player encaixado ao lado">
@@ -220,7 +220,8 @@
           <h3>Ative o encaixe ao lado da dock</h3>
           <p>O navegador não consegue mover janelas sozinho. Este comando registra um pequeno programa que faz isso por ele:</p>
           <div class="cmd"><pre><code>bash ~/gplayer/host/install.sh</code></pre><button type="button">Copiar</button></div>
-          <p>Se ele avisar que faltam dependências, instale e rode de novo:</p>
+          <p><b>No Wayland</b> (padrão do Ubuntu 25.10 em diante, que não tem mais a sessão Xorg), o comando também instala uma pequena extensão do GNOME, porque ali só o próprio GNOME pode mover janelas. Na primeira vez, <b>saia da sessão e entre de novo</b> para ela carregar.</p>
+          <p><b>No Xorg</b>, se ele avisar que faltam dependências, instale e rode de novo:</p>
           <div class="cmd"><pre><code>sudo apt install xdotool x11-utils x11-xserver-utils python3-gi gir1.2-gtk-3.0</code></pre><button type="button">Copiar</button></div>
           <p class="note">Depois, abra o ícone do GPlayer: o selo no topo deve mostrar <b>dock conectada</b>.</p>
         </li>
@@ -248,13 +249,13 @@
       <div>
         <h2>Requisitos</h2>
         <ul class="req">
-          <li>Ubuntu com GNOME na sessão <b>Xorg</b> (“Ubuntu on Xorg” na tela de login). No Wayland o player abre, mas não encaixa na dock.</li>
+          <li>Ubuntu com GNOME 45 ou mais novo (Ubuntu 24.04 a 26.04), na sessão <b>Xorg</b> ou <b>Wayland</b>. No Wayland o encaixe usa a extensão do GNOME que o instalador coloca.</li>
           <li>Chrome 116 ou mais novo, Chromium ou Brave.</li>
-          <li>Dock na parte de baixo da tela. Com ela em outro lado, os modos da faixa usam o canto mais próximo.</li>
+          <li>Dock na parte de baixo da tela e sem “estender até as bordas”. Com ela em outro lado, os modos da faixa usam o canto mais próximo; com ela ocupando a largura toda, não sobra espaço ao lado e é melhor usar os cantos da tela.</li>
           <li>Com o player ao lado da dock, o GPlayer diminui a área de clique da Ubuntu Dock para os botões funcionarem, e devolve ao fechar.</li>
         </ul>
         <h2 style="margin-top:32px">Atualizar e remover</h2>
-        <p>Para atualizar, baixe de novo (ou rode <code>git pull</code> na pasta), clique em ↻ no GPlayer em <code>chrome://extensions</code> e recarregue as abas abertas. Para remover, tire a extensão e rode:</p>
+        <p>Para atualizar, baixe de novo (ou rode <code>git pull</code> na pasta), clique em ↻ no GPlayer em <code>chrome://extensions</code>, rode o <code>install.sh</code> de novo e recarregue as abas abertas (no Wayland, saia e entre na sessão para a extensão do GNOME atualizar). Para remover, tire a extensão e rode:</p>
         <div class="cmd"><pre><code>bash ~/gplayer/host/uninstall.sh</code></pre><button type="button">Copiar</button></div>
       </div>
     </section>

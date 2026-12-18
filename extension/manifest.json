@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "GPlayer — Mini player na dock",
   "short_name": "GPlayer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Picture-in-Picture estilo mini player, com posições ao lado da dock do Ubuntu.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmN3d+FaZ1ckTRAt+vK+qya3GqVZmRK7Ck7Ae+/c3aJj7jtqVxglmUU/5zGJ66E3Hu39WkGqQKjccuzBP1TYney3wtWny6ZI7Shh9MP+0t9WaOEO09MutW6W4kAp2bmDRvM54CAfC1A/kEL0OQrhguSG/2fxD6y/uyHrlNKTRfR+W09hGmiUuaWUeoaSYwJZkfHe+01X6mATkhpcXklgs0sOzzsfe0R0QjRxB0xt/xa6uP6oJmzn9uKaj8QpzKa2RXvoucevX4gadu8k0/vG9eBbo5jtlj9c9H7D8JlfWkbCnYczMmrCwTab8BD/rsIrMC1AMEGf3+7vsWEu2pwAG7QIDAQAB",
   "icons": {

@@ -1,7 +1,7 @@
 importScripts('shared.js');
 const { DEFAULTS, HOST } = GPLAYER;
 
-// ---------- Conexão com o host nativo (posiciona a janela no X11) ----------
+// ---------- Conexão com o host nativo (posiciona a janela; no Wayland via extensão do GNOME) ----------
 let port = null;
 let hostTracking = false;
 let seq = 0;

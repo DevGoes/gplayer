@@ -146,10 +146,17 @@ $('#copyBtn').onclick = async () => {
     $('#hostHelp').hidden = false;
     return;
   }
-  if (info.session && info.session !== 'x11') {
+  if (info.backend === 'shell' && info.missing?.length) {
+    // Wayland: quem move a janela é a extensão do GNOME Shell do GPlayer.
+    chip.textContent = 'Wayland: falta extensão';
+    chip.className = 'chip off';
+    $('#hostDetail').textContent = info.shellExt === 'inactive'
+      ? 'A extensão do GNOME do GPlayer está instalada, mas ainda não carregou: saia da sessão e entre de novo.'
+      : 'No Wayland o GPlayer precisa da sua extensão do GNOME. Rode de novo: bash ~/gplayer/host/install.sh';
+  } else if (!info.backend && info.session && info.session !== 'x11') {
     chip.textContent = 'Wayland: limitado';
     chip.className = 'chip off';
-    $('#hostDetail').textContent = 'No Wayland o GNOME não deixa apps moverem janelas. Use a sessão "Ubuntu on Xorg".';
+    $('#hostDetail').textContent = 'Host antigo. Atualize o GPlayer e rode de novo: bash ~/gplayer/host/install.sh';
   } else if (info.missing?.length) {
     chip.textContent = 'faltam pacotes';
     chip.className = 'chip off';

@@ -1,0 +1,8 @@
+{
+  "uuid": "gplayer@lucasgoes.com",
+  "name": "GPlayer",
+  "description": "Posiciona o mini player do GPlayer (extensão do Chrome) ao lado da dock no Wayland. Sozinha não faz nada: só atende o host do GPlayer.",
+  "url": "https://github.com/DevGoes/gplayer",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 1
+}
